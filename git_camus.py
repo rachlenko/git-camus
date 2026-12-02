@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate philosophical Git commit messages inspired by Albert Camus using Ollama, OpenAI, or Claude."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 import os
 import subprocess
