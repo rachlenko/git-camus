@@ -8,9 +8,6 @@ on:
   release:
     types: [ published ]
 
-env:
-  POETRY_VERSION: "1.8.0"
-
 jobs:
   test:
     name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}
@@ -36,13 +33,16 @@ jobs:
         python -m pip install --upgrade pip
         pip install -e ".[dev,test]"
 
-    - name: Lint with ruff
+    # Lint once: linter versions (and so their verdicts) differ across Python versions.
+    - name: Lint with ruff and black
+      if: matrix.python-version == '3.11'
       run: |
-        ruff check src/ tests/
-        ruff format --check src/ tests/
+        ruff check .
+        black --check .
 
     - name: Type check with mypy
-      run: mypy src/
+      if: matrix.python-version == '3.11'
+      run: mypy git_camus.py core
 
     - name: Test with pytest
       run: |
@@ -76,8 +76,9 @@ jobs:
     
     - name: Run bandit security scanner
       run: |
-        bandit -r src/ -f json -o bandit-report.json || true
-        bandit -r src/
+        bandit -r git_camus.py core -f json -o bandit-report.json || true
+        # Medium and high only: the low findings are the git subprocess calls this tool is made of.
+        bandit -r git_camus.py core -ll
     
     - name: Run safety check
       run: safety check --json --output safety-report.json || true

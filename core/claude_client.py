@@ -20,7 +20,12 @@ class ClaudeClient:
         self.api_key = api_key
 
     def generate_commit_message_request(
-        self, diff: str, status: str, model_name: str, prompt_message: str, max_diff_length: int = 8000
+        self,
+        diff: str,
+        status: str,
+        model_name: str,
+        prompt_message: str,
+        max_diff_length: int = 8000,
     ) -> dict[str, Any]:
         if len(diff) > max_diff_length:
             diff = diff[:max_diff_length] + "\n... (truncated)"

@@ -10,7 +10,8 @@ from unittest import mock
 import httpx
 import pytest
 
-from git_camus.cli.commands import run_git_camus
+import git_camus
+from git_camus import run_git_camus
 
 
 class TestGitCamusIntegration:

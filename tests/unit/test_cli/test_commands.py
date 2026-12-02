@@ -1,181 +1,105 @@
-"""Tests for CLI commands module."""
+"""Tests for the git-camus command line."""
 
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 from click.testing import CliRunner
 
-from git_camus.cli.commands import main, run_git_camus
+import git_camus
+from git_camus import main, run_git_camus
+
+STATUS = "M  file.txt"
+DIFF = "diff --git a/file.txt b/file.txt\n+hello\n"
+
+
+@pytest.fixture
+def repo_state():
+    """A git repository with staged changes; no real git calls are made."""
+    with (
+        patch("git_camus.subprocess.run") as run,
+        patch("git_camus.get_git_status", return_value=STATUS),
+        patch("git_camus.get_git_diff", return_value=DIFF),
+    ):
+        yield run
 
 
 class TestRunGitCamus:
-    """Test run_git_camus function."""
+    """run_git_camus picks the provider and commits or shows the message."""
 
-    @patch("git_camus.cli.commands.check_git_repository")
-    @patch("git_camus.cli.commands.get_git_status")
-    @patch("git_camus.cli.commands.get_git_diff")
-    @patch("git_camus.cli.commands.has_staged_changes")
-    @patch("git_camus.cli.commands.get_config_values")
-    @patch("git_camus.cli.commands.OllamaClient")
-    @patch("git_camus.cli.commands.perform_git_commit")
-    def test_run_git_camus_commit_success(
-        self,
-        mock_commit,
-        mock_ollama_client,
-        mock_config,
-        mock_has_changes,
-        mock_diff,
-        mock_status,
-        mock_check_repo
-    ):
-        """Test successful commit flow."""
-        # Setup mocks
-        mock_status.return_value = "M  file.txt"
-        mock_diff.return_value = "diff content"
-        mock_has_changes.return_value = True
-        mock_config.return_value = ("http://localhost:11434", "llama3.2", "prompt")
+    def test_commits_the_generated_message(self, repo_state):
+        with (
+            patch("git_camus.call_ollama", return_value="Absurd, yet committed") as call,
+            patch("git_camus.perform_git_commit") as commit,
+        ):
+            run_git_camus(provider="ollama")
+        commit.assert_called_once_with("Absurd, yet committed")
+        _, _, messages = call.call_args.args
+        assert DIFF in messages[0]["content"] and STATUS in messages[0]["content"]
 
-        mock_client_instance = Mock()
-        mock_ollama_client.return_value = mock_client_instance
-        mock_client_instance.generate_commit_message_request.return_value = {"messages": []}
-        mock_client_instance.call_api.return_value = {
-            "message": {"content": "Philosophical commit message"}
-        }
+    def test_show_prints_instead_of_committing(self, repo_state):
+        with (
+            patch("git_camus.call_ollama", return_value="Shown"),
+            patch("git_camus.perform_git_commit") as commit,
+            patch("click.echo") as echo,
+        ):
+            run_git_camus(show=True, provider="ollama")
+        commit.assert_not_called()
+        echo.assert_called_with("Shown")
 
-        # Run function
-        run_git_camus(show=False, message=None)
+    def test_no_staged_changes_exits_cleanly(self, repo_state):
+        with patch("git_camus.get_git_status", return_value=""):
+            with pytest.raises(SystemExit) as exc:
+                run_git_camus(provider="ollama")
+        assert exc.value.code == 0
 
-        # Verify calls
-        mock_check_repo.assert_called_once()
-        mock_commit.assert_called_once_with("Philosophical commit message")
+    def test_empty_response_is_an_error(self, repo_state):
+        with patch("git_camus.call_ollama", return_value=""), patch("click.echo") as echo:
+            with pytest.raises(SystemExit) as exc:
+                run_git_camus(provider="ollama")
+        assert exc.value.code == 1
+        echo.assert_called_with("Error: No commit message generated", err=True)
 
-    @patch("git_camus.cli.commands.check_git_repository")
-    @patch("git_camus.cli.commands.get_git_status")
-    @patch("git_camus.cli.commands.has_staged_changes")
-    @patch("click.echo")
-    def test_run_git_camus_no_staged_changes(
-        self,
-        mock_echo,
-        mock_has_changes,
-        mock_status,
-        mock_check_repo
-    ):
-        """Test behavior when no staged changes."""
-        mock_status.return_value = ""
-        mock_has_changes.return_value = False
-
-        with pytest.raises(SystemExit):
-            run_git_camus()
-
-        mock_echo.assert_called_once_with("No staged changes to commit.", err=True)
-
-    @patch("git_camus.cli.commands.check_git_repository")
-    @patch("git_camus.cli.commands.get_git_status")
-    @patch("git_camus.cli.commands.get_git_diff")
-    @patch("git_camus.cli.commands.has_staged_changes")
-    @patch("git_camus.cli.commands.get_config_values")
-    @patch("git_camus.cli.commands.OllamaClient")
-    @patch("click.echo")
-    def test_run_git_camus_show_message(
-        self,
-        mock_echo,
-        mock_ollama_client,
-        mock_config,
-        mock_has_changes,
-        mock_diff,
-        mock_status,
-        mock_check_repo
-    ):
-        """Test show message without committing."""
-        # Setup mocks
-        mock_status.return_value = "M  file.txt"
-        mock_diff.return_value = "diff content"
-        mock_has_changes.return_value = True
-        mock_config.return_value = ("http://localhost:11434", "llama3.2", "prompt")
-
-        mock_client_instance = Mock()
-        mock_ollama_client.return_value = mock_client_instance
-        mock_client_instance.generate_commit_message_request.return_value = {"messages": []}
-        mock_client_instance.call_api.return_value = {
-            "message": {"content": "Philosophical commit message"}
-        }
-
-        # Run function with show=True
-        run_git_camus(show=True, message=None)
-
-        # Verify message is displayed, not committed
-        mock_echo.assert_called_once_with("Philosophical commit message")
-
-    @patch("git_camus.cli.commands.check_git_repository")
-    @patch("git_camus.cli.commands.get_git_status")
-    @patch("git_camus.cli.commands.get_git_diff")
-    @patch("git_camus.cli.commands.has_staged_changes")
-    @patch("git_camus.cli.commands.get_config_values")
-    @patch("git_camus.cli.commands.OllamaClient")
-    @patch("click.echo")
-    def test_run_git_camus_empty_response(
-        self,
-        mock_echo,
-        mock_ollama_client,
-        mock_config,
-        mock_has_changes,
-        mock_diff,
-        mock_status,
-        mock_check_repo
-    ):
-        """Test behavior when API returns empty response."""
-        # Setup mocks
-        mock_status.return_value = "M  file.txt"
-        mock_diff.return_value = "diff content"
-        mock_has_changes.return_value = True
-        mock_config.return_value = ("http://localhost:11434", "llama3.2", "prompt")
-
-        mock_client_instance = Mock()
-        mock_ollama_client.return_value = mock_client_instance
-        mock_client_instance.generate_commit_message_request.return_value = {"messages": []}
-        mock_client_instance.call_api.return_value = {"message": {"content": ""}}
-
-        with pytest.raises(SystemExit):
-            run_git_camus()
-
-        mock_echo.assert_called_once_with("Error: No commit message generated", err=True)
+    def test_context_message_is_passed_to_the_model(self, repo_state):
+        with (
+            patch("git_camus.call_ollama", return_value="ok") as call,
+            patch("git_camus.perform_git_commit"),
+        ):
+            run_git_camus(message="fix auth expiry", provider="ollama")
+        _, _, messages = call.call_args.args
+        assert "fix auth expiry" in messages[1]["content"]
 
 
 class TestCliCommands:
-    """Test CLI command interface."""
+    """The click entry point forwards options to run_git_camus."""
 
     def setup_method(self):
-        """Set up test fixtures."""
         self.runner = CliRunner()
 
-    @patch("git_camus.cli.commands.run_git_camus")
-    def test_main_command_default(self, mock_run):
-        """Test main command with default options."""
-        result = self.runner.invoke(main, [])
+    @pytest.mark.parametrize(
+        "args, expected",
+        [
+            ([], {"show": False, "message": None, "provider": None}),
+            (["--show"], {"show": True, "message": None, "provider": None}),
+            (["--message", "m"], {"show": False, "message": "m", "provider": None}),
+            (
+                ["-s", "-m", "m", "-p", "claude-cli"],
+                {"show": True, "message": "m", "provider": "claude-cli"},
+            ),
+        ],
+    )
+    def test_main_forwards_options(self, args, expected):
+        with patch("git_camus.run_git_camus") as run:
+            result = self.runner.invoke(main, args)
+        assert result.exit_code == 0, result.output
+        run.assert_called_once_with(**expected)
 
+    def test_subcommand_does_not_generate_a_message(self):
+        with patch("git_camus.run_git_camus") as run:
+            result = self.runner.invoke(main, ["hook", "--help"])
         assert result.exit_code == 0
-        mock_run.assert_called_once_with(show=False, message=None)
+        run.assert_not_called()
 
-    @patch("git_camus.cli.commands.run_git_camus")
-    def test_main_command_with_show(self, mock_run):
-        """Test main command with show flag."""
-        result = self.runner.invoke(main, ["--show"])
-
-        assert result.exit_code == 0
-        mock_run.assert_called_once_with(show=True, message=None)
-
-    @patch("git_camus.cli.commands.run_git_camus")
-    def test_main_command_with_message(self, mock_run):
-        """Test main command with message option."""
-        result = self.runner.invoke(main, ["--message", "test message"])
-
-        assert result.exit_code == 0
-        mock_run.assert_called_once_with(show=False, message="test message")
-
-    @patch("git_camus.cli.commands.run_git_camus")
-    def test_main_command_with_both_options(self, mock_run):
-        """Test main command with both options."""
-        result = self.runner.invoke(main, ["-s", "-m", "test message"])
-
-        assert result.exit_code == 0
-        mock_run.assert_called_once_with(show=True, message="test message")
+    def test_unknown_provider_is_rejected(self):
+        result = self.runner.invoke(main, ["-p", "nope"])
+        assert result.exit_code != 0
+        assert git_camus.PROVIDERS[0] in result.output

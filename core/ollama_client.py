@@ -28,14 +28,19 @@ class OllamaClient:
 
     def __init__(self, host: str) -> None:
         """Initialize the Ollama client.
-        
+
         Args:
             host: The Ollama host URL
         """
         self.host = host
 
     def generate_commit_message_request(
-        self, diff: str, status: str, model_name: str, prompt_message: str, max_diff_length: int = 8000
+        self,
+        diff: str,
+        status: str,
+        model_name: str,
+        prompt_message: str,
+        max_diff_length: int = 8000,
     ) -> OllamaRequest:
         """Format the git diff and status data for the Ollama API.
 
@@ -79,11 +84,11 @@ class OllamaClient:
             response = httpx.post(f"{self.host}/api/chat", json=request_data, timeout=120.0)
             response.raise_for_status()
             return response.json()  # type: ignore[no-any-return]
-        except httpx.HTTPError as e:
-            click.echo(f"API error: {e}", err=True)
-            click.echo("Make sure Ollama is running and accessible", err=True)
-            sys.exit(1)
         except httpx.ConnectError:
             click.echo(f"Could not connect to Ollama at {self.host}", err=True)
             click.echo("Make sure Ollama is running and the host/port is correct", err=True)
+            sys.exit(1)
+        except httpx.HTTPError as e:
+            click.echo(f"API error: {e}", err=True)
+            click.echo("Make sure Ollama is running and accessible", err=True)
             sys.exit(1)

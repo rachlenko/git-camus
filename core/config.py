@@ -1,7 +1,6 @@
 """Configuration management for git-camus."""
 
 import os
-from typing import Tuple
 
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings
@@ -9,11 +8,13 @@ from pydantic_settings import BaseSettings
 
 class OllamaConfig(BaseModel):
     """Ollama API configuration."""
+
     host: str = "http://localhost:11434"
 
 
 class OpenAIConfig(BaseModel):
     """OpenAI API configuration."""
+
     host: str = "https://api.openai.com/v1"
     model_name: str = "gpt-4o-mini"
     api_key: str = ""
@@ -21,6 +22,7 @@ class OpenAIConfig(BaseModel):
 
 class ClaudeConfig(BaseModel):
     """Anthropic Claude API configuration."""
+
     host: str = "https://api.anthropic.com"
     model_name: str = "claude-sonnet-4-20250514"
     api_key: str = ""
@@ -28,7 +30,8 @@ class ClaudeConfig(BaseModel):
 
 class RunConfig(BaseModel):
     """Runtime configuration."""
-    host: str = "0.0.0.0"
+
+    host: str = "127.0.0.1"
     port: int = 8000
     provider: str = "ollama"
     model_name: str = "llama3.2"
@@ -47,11 +50,13 @@ class RunConfig(BaseModel):
 
 class ApiPrefix(BaseModel):
     """API prefix configuration."""
+
     prefix: str = "/api"
 
 
 class Settings(BaseSettings):
     """Application settings."""
+
     ollama: OllamaConfig = OllamaConfig()
     openai: OpenAIConfig = OpenAIConfig()
     claude: ClaudeConfig = ClaudeConfig()
@@ -62,7 +67,7 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
-def get_config_values() -> Tuple[str, str, str]:
+def get_config_values() -> tuple[str, str, str]:
     """Get configuration values from config file or defaults.
 
     Returns:
