@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import httpx
 import pytest
 
-from git_camus.core.ollama_client import OllamaClient
+from core.ollama_client import OllamaClient
 
 
 class TestOllamaClient:
@@ -58,16 +58,14 @@ class TestOllamaClient:
     def test_call_api_success(self, mock_post):
         """Test successful API call."""
         mock_response = Mock()
-        mock_response.json.return_value = {
-            "message": {"content": "Philosophical commit message"}
-        }
+        mock_response.json.return_value = {"message": {"content": "Philosophical commit message"}}
         mock_post.return_value = mock_response
 
         request_data = {
             "model": "llama3.2",
             "messages": [{"role": "user", "content": "test"}],
             "stream": False,
-            "options": {}
+            "options": {},
         }
 
         result = self.client.call_api(request_data)
@@ -88,7 +86,8 @@ class TestOllamaClient:
         with pytest.raises(SystemExit):
             self.client.call_api(request_data)
 
-        assert mock_echo.call_count == 2
+        messages = [c.args[0] for c in mock_echo.call_args_list]
+        assert messages[1] == "API error: Connection failed"
 
     @patch("httpx.post")
     @patch("click.echo")
@@ -101,4 +100,5 @@ class TestOllamaClient:
         with pytest.raises(SystemExit):
             self.client.call_api(request_data)
 
-        assert mock_echo.call_count == 2
+        messages = [c.args[0] for c in mock_echo.call_args_list]
+        assert messages[1] == f"Could not connect to Ollama at {self.host}"

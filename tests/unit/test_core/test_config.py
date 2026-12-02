@@ -3,7 +3,7 @@
 import os
 from unittest.mock import patch
 
-from git_camus.core.config import get_config_values, settings
+from core.config import get_config_values, settings
 
 
 class TestGetConfigValues:
@@ -20,10 +20,7 @@ class TestGetConfigValues:
 
     def test_get_config_values_with_env_vars(self):
         """Test configuration with environment variables."""
-        test_env = {
-            "OLLAMA_HOST": "http://test:8080",
-            "OLLAMA_MODEL": "test-model"
-        }
+        test_env = {"OLLAMA_HOST": "http://test:8080", "OLLAMA_MODEL": "test-model"}
 
         with patch.dict(os.environ, test_env, clear=True):
             host, model, prompt = get_config_values()
@@ -34,8 +31,10 @@ class TestGetConfigValues:
 
     def test_get_config_values_with_settings(self):
         """Test configuration with settings override."""
-        with patch.object(settings, "ollama") as mock_ollama, \
-             patch.object(settings, "run") as mock_run:
+        with (
+            patch.object(settings, "ollama") as mock_ollama,
+            patch.object(settings, "run") as mock_run,
+        ):
 
             mock_ollama.host = "http://settings:9999"
             mock_run.model_name = "settings-model"
@@ -50,16 +49,15 @@ class TestGetConfigValues:
 
     def test_get_config_values_env_overrides_settings(self):
         """Test environment variables override settings."""
-        with patch.object(settings, "ollama") as mock_ollama, \
-             patch.object(settings, "run") as mock_run:
+        with (
+            patch.object(settings, "ollama") as mock_ollama,
+            patch.object(settings, "run") as mock_run,
+        ):
 
             mock_ollama.host = "http://settings:9999"
             mock_run.model_name = "settings-model"
 
-            test_env = {
-                "OLLAMA_HOST": "http://env:7777",
-                "OLLAMA_MODEL": "env-model"
-            }
+            test_env = {"OLLAMA_HOST": "http://env:7777", "OLLAMA_MODEL": "env-model"}
 
             with patch.dict(os.environ, test_env, clear=True):
                 host, model, prompt = get_config_values()
@@ -69,7 +67,13 @@ class TestGetConfigValues:
 
     def test_get_config_values_exception_fallback(self):
         """Test fallback to defaults when settings raise exception."""
-        with patch.object(settings, "ollama", side_effect=Exception("Test error")):
+
+        class BrokenSettings:
+            @property
+            def ollama(self) -> None:
+                raise RuntimeError("Test error")
+
+        with patch("core.config.settings", BrokenSettings()):
             with patch.dict(os.environ, {}, clear=True):
                 host, model, prompt = get_config_values()
 

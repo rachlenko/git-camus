@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
-from git_camus.core.git_operations import (
+from core.git_operations import (
     check_git_repository,
     get_git_diff,
     get_git_status,
@@ -77,9 +77,7 @@ class TestPerformGitCommit:
 
         perform_git_commit(message)
 
-        mock_run.assert_called_once_with(
-            ["git", "commit", "-m", message], check=True, text=True
-        )
+        mock_run.assert_called_once_with(["git", "commit", "-m", message], check=True, text=True)
         mock_echo.assert_called_once_with(f"Committed with message: {message}")
 
     @patch("subprocess.run")

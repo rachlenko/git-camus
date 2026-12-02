@@ -15,7 +15,12 @@ class OpenAIClient:
         self.api_key = api_key
 
     def generate_commit_message_request(
-        self, diff: str, status: str, model_name: str, prompt_message: str, max_diff_length: int = 8000
+        self,
+        diff: str,
+        status: str,
+        model_name: str,
+        prompt_message: str,
+        max_diff_length: int = 8000,
     ) -> dict[str, Any]:
         if len(diff) > max_diff_length:
             diff = diff[:max_diff_length] + "\n... (truncated)"
@@ -31,10 +36,7 @@ class OpenAIClient:
         }
 
     def call_api(self, request_data: dict[str, Any]) -> dict[str, Any]:
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
+        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
         try:
             click.echo("Sending request to OpenAI API...", err=True)
             response = httpx.post(

@@ -8,13 +8,10 @@ from unittest import mock
 import httpx
 import pytest
 
-from git_camus.cli.commands import run_git_camus
-from git_camus.core.git_operations import (
-    get_git_diff,
-    get_git_status,
-    perform_git_commit,
-)
-from git_camus.core.ollama_client import OllamaClient
+import git_camus
+from core.git_operations import get_git_diff, get_git_status, perform_git_commit
+from core.ollama_client import OllamaClient
+from git_camus import DEFAULT_PROMPT, run_git_camus
 
 
 @pytest.fixture
@@ -146,7 +143,10 @@ class TestAPIInteractions:
         # Call the function
         client = OllamaClient(host="http://localhost:11434")
         request = client.generate_commit_message_request(
-            "diff --git a/test.py b/test.py\n+def test(): pass", "M test.py"
+            "diff --git a/test.py b/test.py\n+def test(): pass",
+            "M test.py",
+            "llama3.2",
+            DEFAULT_PROMPT,
         )
 
         # Verify the request structure
@@ -239,7 +239,9 @@ class TestAPIInteractions:
         status = "M test.py"
 
         client = OllamaClient(host="http://localhost:11434")
-        request = client.generate_commit_message_request(large_diff, status)
+        request = client.generate_commit_message_request(
+            large_diff, status, "llama3.2", DEFAULT_PROMPT
+        )
 
         # Verify the diff was truncated
         content = request["messages"][0]["content"]
@@ -248,16 +250,18 @@ class TestAPIInteractions:
 
     def test_generate_commit_message_with_empty_diff(self):
         """Test commit message generation with empty diff."""
-        request = generate_commit_message("", "M test.py")
+        with mock.patch.dict(os.environ, {}, clear=True):
+            _, model, prompt, _ = git_camus.get_config_values("ollama")
+        messages = git_camus.build_messages("", "M test.py", prompt)
 
-        assert "Git Diff:" in request["messages"][0]["content"]
-        assert request["model"] == "llama3.2"
+        assert "Git Diff:" in messages[0]["content"]
+        assert model == "llama3.2"
 
     def test_generate_commit_message_with_custom_model(self):
         """Test commit message generation with custom model."""
         with mock.patch.dict(os.environ, {"OLLAMA_MODEL": "codellama"}):
-            request = generate_commit_message("diff", "status")
-            assert request["model"] == "codellama"
+            _, model, _, _ = git_camus.get_config_values("ollama")
+            assert model == "codellama"
 
     def test_call_ollama_api_with_custom_host(self):
         """Test API call with custom host."""
@@ -271,9 +275,8 @@ class TestAPIInteractions:
                 }
                 mock_post.return_value = mock_response
 
-                call_ollama_api(
-                    {"model": "test", "messages": [], "stream": False, "options": {}}
-                )
+                host, model, _, _ = git_camus.get_config_values("ollama")
+                git_camus.call_ollama(host, model, [])
 
                 # Verify custom host was used
                 args, _ = mock_post.call_args

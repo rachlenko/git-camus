@@ -158,6 +158,42 @@ the CLI authenticates the same way it does when you run it directly.
 
 The `OPENAI_API_HOST` and `ANTHROPIC_API_HOST` variables allow using any compatible API proxy or gateway.
 
+## Commit message rules (commit-msg hook)
+
+git-camus can also rewrite every commit message — yours or an AI agent's — so it
+follows the repository's rules. Install the hook once per repository:
+
+```bash
+git-camus hook install      # writes .git/hooks/commit-msg (honours core.hooksPath)
+git-camus hook uninstall
+```
+
+The rules are plain git config keys (`git config camus.<key> <value>`, add `--global` for all repos):
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `camus.template` | `{type}: {subject}` | Subject template; placeholders `{ticket}`, `{type}` (keeps `(scope)` and `!`), `{subject}` |
+| `camus.types` | `feat,fix,chore,docs,refactor,test,perf,build,ci,style,revert` | Allowed types |
+| `camus.defaultType` | *(unset: reject)* | Type for messages without one |
+| `camus.ticketPattern` | `(\d+)` | Regex for the ticket in the branch name |
+| `camus.defaultTicket` | *(unset: reject)* | Ticket when the branch has none |
+| `camus.maxSubject` | `72` | Longer subjects get a warning (never truncated) |
+| `camus.lowercase` | `false` | Lower-case the first letter of the description |
+| `camus.trailer` | — | Trailer to add, e.g. `Reviewed-by: …`; repeatable |
+
+Example — subjects like `(refs: #1234) fix: Handle empty token`:
+
+```bash
+git config camus.template "(refs: #{ticket}) {type}: {subject}"
+git config camus.defaultTicket without_ticket
+git-camus check "fix: Handle empty token." --branch feature/1234-token
+# (refs: #1234) fix: Handle empty token
+```
+
+A message that already matches is left as is; merge, revert and `fixup!`/`squash!`
+messages are skipped. A message without a type (and no `camus.defaultType`) aborts
+the commit with a hint.
+
 ## License
 
 [MIT](LICENSE)
