@@ -36,7 +36,7 @@ pydantic-settings==2.15.0 ; python_full_version < '3.11'
 pydantic-settings==2.16.3 ; python_full_version >= '3.11'
 pygments==2.20.0
 pyproject-hooks==1.2.0
-pytest==9.1.1
+pytest==9.2.0
 pytest-cov==7.1.0
 pytest-xdist==3.8.0
 python-dotenv==1.2.4
